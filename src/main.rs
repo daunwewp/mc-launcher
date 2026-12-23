@@ -22,10 +22,31 @@ Console,
 Mods,
 }
 
+#[derive(PartialEq, Clone, Copy)]
+enum SelectedLoaderChoice {
+Vanilla,
+Fabric,
+Quilt,
+NeoForge,
+Forge,
+}
+
+impl SelectedLoaderChoice {
+fn label(&self) -> &'static str {
+match self {
+Self::Vanilla => "Vanilla (без модов)",
+Self::Fabric => "Fabric",
+Self::Quilt => "Quilt",
+Self::NeoForge => "NeoForge",
+Self::Forge => "Forge",
+}
+}
+}
+
 enum UiEvent {
 Log(String),
 VersionsLoaded(Vec<ManifestVersion>),
-FabricLoadersLoaded(Vec<String>),
+LoaderVersionsLoaded(Vec<String>),
 LaunchFinished,
 ModsSearched(Vec<ModHit>),
 ModInstalled { project_id: String, files: Vec<String> },
@@ -55,9 +76,10 @@ version_search: String,
 only_releases: bool,
 all_versions: Vec<ManifestVersion>,
 selected_mc_ver: String,
-use_fabric: bool,
-fabric_loaders: Vec<String>,
-selected_fabric_ver: String,
+loader_choice: SelectedLoaderChoice,
+is_loading_loader_vers: bool,
+loader_versions: Vec<String>,
+selected_loader_ver: String,
 
 tx: Sender<UiEvent>,
 rx: Receiver<UiEvent>,
@@ -122,9 +144,10 @@ version_search: String::new(),
 only_releases: true,
 all_versions: Vec::new(),
 selected_mc_ver: "1.20.1".to_string(),
-use_fabric: false,
-fabric_loaders: Vec::new(),
-selected_fabric_ver: String::new(),
+loader_choice: SelectedLoaderChoice::Vanilla,
+is_loading_loader_vers: false,
+loader_versions: Vec::new(),
+selected_loader_ver: String::new(),
 tx,
 rx,
 };
@@ -202,12 +225,34 @@ Err(e) => { let _ = tx.send(UiEvent::Log(format!("[Ошибка] Не удало
 });
 }
 
-fn fetch_fabric_bg(&self, mc_ver: String) {
+fn fetch_loader_versions_bg(&mut self) {
+self.loader_versions.clear();
+self.selected_loader_ver.clear();
+
+if self.loader_choice == SelectedLoaderChoice::Vanilla {
+self.is_loading_loader_vers = false;
+return;
+}
+
+self.is_loading_loader_vers = true;
+let choice = self.loader_choice;
+let mc_ver = self.selected_mc_ver.clone();
 let tx = self.tx.clone();
+
 self.rt.spawn(async move {
-match downloader::fetch_fabric_versions(&mc_ver).await {
-Ok(loaders) => { let _ = tx.send(UiEvent::FabricLoadersLoaded(loaders)); }
-Err(e) => { let _ = tx.send(UiEvent::Log(format!("[Fabric] Ошибка списка: {}", e))); }
+let res = match choice {
+SelectedLoaderChoice::Vanilla => Ok(Vec::new()),
+SelectedLoaderChoice::Fabric => downloader::fetch_fabric_versions(&mc_ver).await,
+SelectedLoaderChoice::Quilt => downloader::fetch_quilt_versions(&mc_ver).await,
+SelectedLoaderChoice::NeoForge => downloader::fetch_neoforge_versions(&mc_ver).await,
+SelectedLoaderChoice::Forge => downloader::fetch_forge_versions(&mc_ver).await,
+};
+match res {
+Ok(list) => { let _ = tx.send(UiEvent::LoaderVersionsLoaded(list)); }
+Err(e) => {
+let _ = tx.send(UiEvent::Log(format!("[Loader] Ошибка загрузки версий: {}", e)));
+let _ = tx.send(UiEvent::LoaderVersionsLoaded(Vec::new()));
+}
 }
 });
 }
@@ -246,17 +291,14 @@ error: format!("{:#}", e),
 }
 });
 }
-
 fn start_launch(&mut self, cfg: InstanceConfig) {
 self.is_running = true;
 self.active_tab = ActiveTab::Console;
 self.logs.clear();
 self.logs.push(format!("=== Подготовка {} ===", cfg.name));
-
 let paths = self.paths.clone();
 let username = self.settings.username.trim().to_string();
 let tx_ui = self.tx.clone();
-
 self.rt.spawn(async move {
 let (log_tx, mut log_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 let tx_forward = tx_ui.clone();
@@ -265,7 +307,6 @@ while let Some(msg) = log_rx.recv().await {
 let _ = tx_forward.send(UiEvent::Log(msg));
 }
 });
-
 let result: anyhow::Result<()> = async {
 let details = downloader::prepare_instance(&cfg, &paths, &log_tx).await?;
 let required_java = details.java_version.as_ref().map(|j| j.major_version).unwrap_or(17);
@@ -273,7 +314,6 @@ let java_bin = java::ensure_java(required_java, &paths, &log_tx).await?;
 runner::launch_game(&java_bin, &cfg, &details, &username, &paths, log_tx.clone()).await?;
 Ok(())
 }.await;
-
 if let Err(e) = result {
 let _ = tx_ui.send(UiEvent::Log(format!("[ОШИБКА ЗАПУСКА] {:#}", e)));
 }
@@ -295,9 +335,10 @@ self.selected_mc_ver = first_rel.id.clone();
 }
 self.all_versions = vers;
 }
-UiEvent::FabricLoadersLoaded(loaders) => {
-self.selected_fabric_ver = loaders.first().cloned().unwrap_or_default();
-self.fabric_loaders = loaders;
+UiEvent::LoaderVersionsLoaded(loaders) => {
+self.is_loading_loader_vers = false;
+self.selected_loader_ver = loaders.first().cloned().unwrap_or_default();
+self.loader_versions = loaders;
 }
 UiEvent::LaunchFinished => {
 self.is_running = false;
@@ -331,8 +372,8 @@ ui.heading("Профили");
 ui.separator();
 if ui.button("+ Новый инстанс").clicked() {
 self.show_create_modal = true;
-if self.use_fabric && !self.selected_mc_ver.is_empty() {
-self.fetch_fabric_bg(self.selected_mc_ver.clone());
+if self.loader_choice != SelectedLoaderChoice::Vanilla && !self.selected_mc_ver.is_empty() {
+self.fetch_loader_versions_bg();
 }
 }
 ui.add_space(8.0);
@@ -340,11 +381,7 @@ let mut newly_selected = None;
 egui::ScrollArea::vertical().show(ui, |ui| {
 for (idx, inst) in self.instances.iter().enumerate() {
 let selected = self.selected_idx == Some(idx);
-let badge = match &inst.loader {
-LoaderType::Vanilla => "Vanilla",
-LoaderType::Fabric { .. } => "Fabric",
-};
-let label = format!("{}\n{} ({})", inst.name, inst.mc_version, badge);
+let label = format!("{}\n{} ({})", inst.name, inst.mc_version, inst.loader.short_name());
 if ui.selectable_label(selected, label).clicked() {
 newly_selected = Some(idx);
 }
@@ -372,12 +409,8 @@ let mut delete_idx: Option<usize> = None;
 if let Some(idx) = self.selected_idx {
 if let Some(cfg) = self.instances.get_mut(idx) {
 ui.heading(&cfg.name);
-let loader_desc = match &cfg.loader {
-LoaderType::Vanilla => "Vanilla".to_string(),
-LoaderType::Fabric { loader_version } => format!("Fabric {}", loader_version),
-};
-ui.label(format!("Версия: {} | Загрузчик: {}", cfg.mc_version, loader_desc));
-ui.add_space(8.0);
+ui.label(format!("Версия: {} | Загрузчик: {}", cfg.mc_version, cfg.loader.display_name()));
+ui.add_space(6.0);
 let mut changed = false;
 ui.horizontal(|ui| {
 ui.label("Выделено ОЗУ (МБ):");
@@ -385,25 +418,35 @@ if ui.add(egui::Slider::new(&mut cfg.ram_mb, 1024..=16384).step_by(512.0)).chang
 changed = true;
 }
 });
+ui.horizontal(|ui| {
+if ui.checkbox(&mut cfg.optimize_jvm, "Оптимизация JVM (G1GC)").changed() {
+changed = true;
+}
+if ui.checkbox(&mut cfg.use_discrete_gpu, "Дискретная GPU").changed() {
+changed = true;
+}
+ui.label("IP сервера:");
+if ui.add(
+egui::TextEdit::singleline(&mut cfg.server_ip)
+.hint_text("необязательно")
+.desired_width(160.0),
+).changed() {
+changed = true;
+}
+});
 let mut jvm_str = cfg.jvm_args.join(" ");
 ui.horizontal(|ui| {
-ui.label("JVM аргументы:");
+ui.label("Свои JVM аргументы:");
 if ui.add(egui::TextEdit::singleline(&mut jvm_str).desired_width(400.0)).changed() {
 cfg.jvm_args = jvm_str.split_whitespace().map(String::from).collect();
 changed = true;
 }
 });
-ui.horizontal(|ui| {
-    if ui.checkbox(&mut cfg.optimize_jvm, "Оптимизация JVM (G1GC)").changed() { changed = true; }
-    if ui.checkbox(&mut cfg.use_discrete_gpu, "Дискретная GPU").changed() { changed = true; }
-    ui.label("IP сервера:");
-    if ui.add(egui::TextEdit::singleline(&mut cfg.server_ip).hint_text("необязательно").desired_width(160.0)).changed() { changed = true; }
-});
 let cfg_clone = cfg.clone();
 if changed {
 self.save_instance(&cfg_clone);
 }
-ui.add_space(10.0);
+ui.add_space(8.0);
 ui.horizontal(|ui| {
 let play_btn = egui::Button::new(
 egui::RichText::new(if self.is_running { "Запуск / В игре..." } else { "▶  ИГРАТЬ" })
@@ -435,7 +478,7 @@ self.selected_idx = if self.instances.is_empty() { None } else { Some(0) };
 self.refresh_installed_mods();
 return;
 }
-ui.add_space(10.0);
+ui.add_space(8.0);
 ui.separator();
 ui.horizontal(|ui| {
 ui.selectable_value(&mut self.active_tab, ActiveTab::Console, "Консоль");
@@ -458,24 +501,25 @@ let Some(cfg) = active_cfg else {
 ui.label("Сначала выберите профиль слева.");
 return;
 };
-if !matches!(cfg.loader, LoaderType::Fabric { .. }) {
+let modrinth_loader = cfg.loader.modrinth_slug().unwrap_or("fabric").to_string();
+if cfg.loader == LoaderType::Vanilla {
 ui.colored_label(
 egui::Color32::from_rgb(240, 180, 60),
-"Внимание: этот профиль создан на Vanilla. Чтобы моды работали в игре, создайте профиль с Fabric.",
+"Внимание: этот профиль на Vanilla. Чтобы моды работали, выберите Fabric, Quilt, NeoForge или Forge.",
 );
 ui.add_space(6.0);
 }
 ui.columns(2, |cols| {
-cols[0].heading("Поиск на Modrinth");
+cols[0].heading(format!("Поиск на Modrinth ({})", modrinth_loader));
 cols[0].horizontal(|ui| {
 let resp = ui.add(
 egui::TextEdit::singleline(&mut self.mod_query)
-.hint_text("Например: sodium, iris, lithium...")
+.hint_text("Например: sodium, jei, create...")
 .desired_width(210.0),
 );
 let enter_pressed = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
 if (ui.button("Найти").clicked() || enter_pressed) && !self.is_searching_mods {
-self.search_mods_bg(cfg.mc_version.clone(), "fabric".to_string());
+self.search_mods_bg(cfg.mc_version.clone(), modrinth_loader.clone());
 }
 });
 if self.is_searching_mods {
@@ -495,7 +539,7 @@ if ui.add_enabled(!is_busy, egui::Button::new(btn_text)).clicked() {
 self.install_mod_bg(
 hit.project_id.clone(),
 cfg.mc_version.clone(),
-"fabric".to_string(),
+modrinth_loader.clone(),
 cfg.id.clone(),
 );
 }
@@ -573,32 +617,58 @@ if !self.version_search.is_empty() && !v.id.contains(&self.version_search) { con
 ui.selectable_value(&mut self.selected_mc_ver, v.id.clone(), &v.id);
 }
 });
-if prev_ver != self.selected_mc_ver && self.use_fabric {
-self.fetch_fabric_bg(self.selected_mc_ver.clone());
-}
-if ui.checkbox(&mut self.use_fabric, "Установить Fabric").changed() && self.use_fabric {
-self.fetch_fabric_bg(self.selected_mc_ver.clone());
-}
-if self.use_fabric {
-egui::ComboBox::from_label("Версия Fabric")
-.selected_text(&self.selected_fabric_ver)
+let prev_choice = self.loader_choice;
+egui::ComboBox::from_label("Загрузчик модов")
+.selected_text(self.loader_choice.label())
 .show_ui(ui, |ui| {
-for fl in &self.fabric_loaders {
-ui.selectable_value(&mut self.selected_fabric_ver, fl.clone(), fl);
+for choice in [
+SelectedLoaderChoice::Vanilla,
+SelectedLoaderChoice::Fabric,
+SelectedLoaderChoice::Quilt,
+SelectedLoaderChoice::NeoForge,
+SelectedLoaderChoice::Forge,
+] {
+ui.selectable_value(&mut self.loader_choice, choice, choice.label());
+}
+});
+if prev_ver != self.selected_mc_ver || prev_choice != self.loader_choice {
+self.fetch_loader_versions_bg();
+}
+if self.loader_choice != SelectedLoaderChoice::Vanilla {
+ui.horizontal(|ui| {
+egui::ComboBox::from_label("Версия загрузчика")
+.selected_text(if self.is_loading_loader_vers {
+"Загрузка..."
+} else if self.selected_loader_ver.is_empty() {
+"Нет доступных версий"
+} else {
+&self.selected_loader_ver
+})
+.show_ui(ui, |ui| {
+for lv in &self.loader_versions {
+ui.selectable_value(&mut self.selected_loader_ver, lv.clone(), lv);
+}
+});
+if self.is_loading_loader_vers {
+ui.spinner();
 }
 });
 }
 ui.add_space(10.0);
 ui.horizontal(|ui| {
-if ui.button("Создать").clicked() {
+let can_create = self.loader_choice == SelectedLoaderChoice::Vanilla
+|| !self.selected_loader_ver.is_empty();
+if ui.add_enabled(can_create, egui::Button::new("Создать")).clicked() {
 let id = format!(
 "inst_{}",
 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
 );
-let loader = if self.use_fabric && !self.selected_fabric_ver.is_empty() {
-LoaderType::Fabric { loader_version: self.selected_fabric_ver.clone() }
-} else {
-LoaderType::Vanilla
+let loader = match self.loader_choice {
+SelectedLoaderChoice::Vanilla => LoaderType::Vanilla,
+SelectedLoaderChoice::Fabric => LoaderType::Fabric { loader_version: self.selected_loader_ver.clone() },
+SelectedLoaderChoice::Quilt => LoaderType::Quilt { loader_version: self.selected_loader_ver.clone() },
+SelectedLoaderChoice::NeoForge => LoaderType::NeoForge { loader_version: self.selected_loader_ver.clone() },
+SelectedLoaderChoice::Forge => LoaderType::Forge { loader_version: self.selected_loader_ver.clone() },
 };
 let cfg = InstanceConfig {
 id: id.clone(),
@@ -606,7 +676,10 @@ name: self.new_name.trim().to_string(),
 mc_version: self.selected_mc_ver.clone(),
 loader,
 ram_mb: 4096,
-jvm_args: vec![], optimize_jvm: true, use_discrete_gpu: false, server_ip: String::new(),
+jvm_args: vec![],
+optimize_jvm: true,
+use_discrete_gpu: false,
+server_ip: String::new(),
 };
 self.save_instance(&cfg);
 self.instances.push(cfg);
@@ -626,7 +699,7 @@ self.show_create_modal = false;
 }
 fn main() -> eframe::Result<()> {
 let options = eframe::NativeOptions {
-viewport: egui::ViewportBuilder::default().with_inner_size([920.0, 640.0]),
+viewport: egui::ViewportBuilder::default().with_inner_size([920.0, 650.0]),
 ..Default::default()
 };
 eframe::run_native(

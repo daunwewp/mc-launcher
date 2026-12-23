@@ -157,7 +157,9 @@ vars.insert("${version_type}", details.version_type.clone().unwrap_or_else(|| "r
 vars.insert("${natives_directory}", natives_dir.to_string_lossy().to_string());
 vars.insert("${launcher_name}", "mc-launcher".to_string());
 vars.insert("${launcher_version}", env!("CARGO_PKG_VERSION").to_string());
-vars.insert("${classpath}", classpath.clone());
+vars.insert("${library_directory}", paths.libraries_dir().to_string_lossy().to_string());
+    vars.insert("${classpath_separator}", (if cfg!(target_os = "windows") { ";" } else { ":" }).to_string());
+    vars.insert("${classpath}", classpath.clone());
 vars.insert("${user_properties}", "{}".to_string());
 
 let mut cmd_args = Vec::new();

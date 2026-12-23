@@ -30,6 +30,7 @@ pub loader: FabricLoaderInfo,
 #[derive(Debug, Clone, Deserialize)]
 pub struct FabricLoaderInfo {
 pub version: String,
+#[serde(default)]
 pub stable: bool,
 }
 
@@ -125,6 +126,41 @@ pub hash: String,
 pub enum LoaderType {
 Vanilla,
 Fabric { loader_version: String },
+Quilt { loader_version: String },
+NeoForge { loader_version: String },
+Forge { loader_version: String },
+}
+
+impl LoaderType {
+pub fn short_name(&self) -> &'static str {
+match self {
+LoaderType::Vanilla => "Vanilla",
+LoaderType::Fabric { .. } => "Fabric",
+LoaderType::Quilt { .. } => "Quilt",
+LoaderType::NeoForge { .. } => "NeoForge",
+LoaderType::Forge { .. } => "Forge",
+}
+}
+
+pub fn display_name(&self) -> String {
+match self {
+LoaderType::Vanilla => "Vanilla".to_string(),
+LoaderType::Fabric { loader_version } => format!("Fabric {}", loader_version),
+LoaderType::Quilt { loader_version } => format!("Quilt {}", loader_version),
+LoaderType::NeoForge { loader_version } => format!("NeoForge {}", loader_version),
+LoaderType::Forge { loader_version } => format!("Forge {}", loader_version),
+}
+}
+
+pub fn modrinth_slug(&self) -> Option<&'static str> {
+match self {
+LoaderType::Vanilla => None,
+LoaderType::Fabric { .. } => Some("fabric"),
+LoaderType::Quilt { .. } => Some("quilt"),
+LoaderType::NeoForge { .. } => Some("neoforge"),
+LoaderType::Forge { .. } => Some("forge"),
+}
+}
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,6 +214,7 @@ pub fn versions_dir(&self) -> PathBuf { self.base_dir.join("versions") }
 pub fn assets_dir(&self) -> PathBuf { self.base_dir.join("assets") }
 pub fn libraries_dir(&self) -> PathBuf { self.base_dir.join("libraries") }
 pub fn runtimes_dir(&self) -> PathBuf { self.base_dir.join("runtimes") }
+pub fn loaders_dir(&self) -> PathBuf { self.base_dir.join("loaders") }
 pub fn instances_dir(&self) -> PathBuf { self.base_dir.join("instances") }
 pub fn instance_dir(&self, id: &str) -> PathBuf { self.instances_dir().join(id) }
 pub fn instance_game_dir(&self, id: &str) -> PathBuf { self.instance_dir(id).join("game") }
