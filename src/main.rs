@@ -393,6 +393,12 @@ cfg.jvm_args = jvm_str.split_whitespace().map(String::from).collect();
 changed = true;
 }
 });
+ui.horizontal(|ui| {
+    if ui.checkbox(&mut cfg.optimize_jvm, "Оптимизация JVM (G1GC)").changed() { changed = true; }
+    if ui.checkbox(&mut cfg.use_discrete_gpu, "Дискретная GPU").changed() { changed = true; }
+    ui.label("IP сервера:");
+    if ui.add(egui::TextEdit::singleline(&mut cfg.server_ip).hint_text("необязательно").desired_width(160.0)).changed() { changed = true; }
+});
 let cfg_clone = cfg.clone();
 if changed {
 self.save_instance(&cfg_clone);
@@ -600,7 +606,7 @@ name: self.new_name.trim().to_string(),
 mc_version: self.selected_mc_ver.clone(),
 loader,
 ram_mb: 4096,
-jvm_args: vec![],
+jvm_args: vec![], optimize_jvm: true, use_discrete_gpu: false, server_ip: String::new(),
 };
 self.save_instance(&cfg);
 self.instances.push(cfg);
