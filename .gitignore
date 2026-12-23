@@ -1,1 +1,5 @@
 /target
+
+code.txt
+*.bak
+*.working
