@@ -96,6 +96,7 @@ pub async fn import_mrpack(
         optimize_jvm: true,
         use_discrete_gpu: false,
         server_ip: String::new(),
+        playtime_minutes: 0,
     };
 
     let game_dir = paths.instance_game_dir(&id);

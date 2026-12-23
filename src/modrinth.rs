@@ -22,6 +22,8 @@ pub struct ModHit {
     pub author: String,
     pub downloads: u64,
     pub slug: String,
+    #[serde(default)]
+    pub icon_url: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone)]

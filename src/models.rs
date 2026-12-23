@@ -178,6 +178,8 @@ pub optimize_jvm: bool,
 pub use_discrete_gpu: bool,
 #[serde(default)]
 pub server_ip: String,
+    #[serde(default)]
+    pub playtime_minutes: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
