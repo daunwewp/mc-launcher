@@ -54,16 +54,17 @@ pub struct InstalledMod {
     pub enabled: bool,
 }
 
-pub async fn search_mods(query: &str, game_version: &str, loader: &str) -> Result<Vec<ModHit>> {
+pub async fn search_mods(query: &str, game_version: &str, loader: &str, strict_filter: bool) -> Result<Vec<ModHit>> {
     let loader_facet = match loader {
         "quilt" => r#"["categories:quilt","categories:fabric"]"#.to_string(),
         "neoforge" => r#"["categories:neoforge","categories:forge"]"#.to_string(),
         other => format!(r#"["categories:{}"]"#, other),
     };
-    let facets = format!(
-        r#"[["versions:{}"],{},["project_type:mod"]]"#,
-        game_version, loader_facet
-    );
+    let facets = if strict_filter {
+        format!(r#"[["versions:{}"],{},["project_type:mod"]]"#, game_version, loader_facet)
+    } else {
+        r#"[["project_type:mod"]]"#.to_string()
+    };
 
     let client = reqwest::Client::builder()
         .user_agent(USER_AGENT)
