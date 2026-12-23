@@ -1,6 +1,6 @@
 [package]
 name = "mc-launcher"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2021"
 license = "GPL-3.0-or-later"
 
@@ -18,3 +18,4 @@ tar = "0.4"
 directories = "6"
 anyhow = "1"
 uuid = { version = "1", features = ["v3"] }
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
