@@ -1,0 +1,965 @@
+import { Slider, CheckBox, ScrollView, ComboBox, Palette } from "std-widgets.slint";
+
+export struct InstanceItem {
+    id: string,
+    name: string,
+    mc-version: string,
+    loader-name: string,
+    playtime: string,
+}
+
+export struct ModItem {
+    project-id: string,
+    title: string,
+    description: string,
+    downloads: string,
+    icon: image,
+    has-icon: bool,
+}
+
+export struct InstalledItem {
+    filename: string,
+    path: string,
+    enabled: bool,
+}
+
+export struct ScreenshotItem {
+    path: string,
+    name: string,
+    thumb: image,
+}
+
+component PixelMountain inherits Rectangle {
+    in property <color> mountain-color: #00000038;
+    in property <color> cap-color: #ffffff00;
+    background: transparent;
+    Rectangle { x: 0px; y: parent.height * 0.60; width: parent.width; height: parent.height * 0.40; background: root.mountain-color; }
+    Rectangle { x: parent.width * 0.13; y: parent.height * 0.38; width: parent.width * 0.74; height: parent.height * 0.62; background: root.mountain-color; }
+    Rectangle { x: parent.width * 0.29; y: parent.height * 0.17; width: parent.width * 0.42; height: parent.height * 0.83; background: root.mountain-color; }
+    Rectangle { x: parent.width * 0.42; y: 0px; width: parent.width * 0.16; height: parent.height; background: root.mountain-color; }
+    Rectangle { x: parent.width * 0.42; y: 0px; width: parent.width * 0.16; height: parent.height * 0.16; background: root.cap-color; }
+}
+
+component CloudPuff inherits Rectangle {
+    in property <color> tint: #ffffff16;
+    width: 96px;
+    height: 26px;
+    background: transparent;
+    Rectangle { x: 0px; y: parent.height * 0.42; width: parent.width; height: parent.height * 0.58; border-radius: parent.height * 0.29; background: root.tint; }
+    Rectangle { x: parent.width * 0.16; y: parent.height * 0.10; width: parent.width * 0.40; height: parent.height * 0.90; border-radius: parent.height * 0.45; background: root.tint; }
+    Rectangle { x: parent.width * 0.48; y: 0px; width: parent.width * 0.28; height: parent.height * 0.72; border-radius: parent.height * 0.36; background: root.tint; }
+}
+
+component UiButton inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> is-enabled: true;
+    callback clicked();
+
+    height: 34px;
+    width: Math.max(34px, label-txt.preferred-width + (primary ? 30px : 22px));
+    border-radius: 10px;
+    background: !is-enabled ? #171e2e : (danger ? (btn-ta.has-hover ? #4d2030 : #351923) : (primary ? (btn-ta.has-hover ? @linear-gradient(135deg, #58f79b 0%, #2dd36f 100%) : @linear-gradient(135deg, #35ef83 0%, #22c55e 100%)) : (btn-ta.has-hover ? #25324f : #1a2338)));
+    border-width: 1px;
+    border-color: !is-enabled ? #222c42 : (danger ? (btn-ta.has-hover ? #b85a70 : #7f3a4a) : (primary ? #9df5beaa : (btn-ta.has-hover ? #4a5f8c : #34415f)));
+    drop-shadow-blur: is-enabled && primary ? (btn-ta.has-hover ? 18px : 12px) : 0px;
+    drop-shadow-color: #22c55e66;
+    opacity: is-enabled ? 1.0 : 0.5;
+    animate background { duration: 150ms; easing: ease-out; }
+    animate border-color { duration: 150ms; easing: ease-out; }
+    animate drop-shadow-blur { duration: 150ms; easing: ease-out; }
+    animate opacity { duration: 150ms; }
+
+    btn-ta := TouchArea {
+        enabled: root.is-enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    label-txt := Text {
+        x: 0px; y: 0px;
+        width: parent.width; height: parent.height;
+        text: root.label;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: !root.is-enabled ? #7c8aa8 : (root.primary ? #04150c : (root.danger ? #ffd0d8 : #dbe4f2));
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+component UiInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text: "";
+    in property <bool> read-only: false;
+    callback edited(string);
+    callback accepted();
+
+    height: 36px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: @linear-gradient(180deg, #0e1424 0%, #0b101c 100%);
+    border-width: 1px;
+    border-color: input.has-focus ? #4f8ef7 : #2a3552;
+    drop-shadow-blur: input.has-focus ? 14px : 0px;
+    drop-shadow-color: #4f8ef73d;
+    animate border-color { duration: 160ms; }
+    animate drop-shadow-blur { duration: 160ms; }
+
+    content := Rectangle {
+        x: 12px; y: 0px;
+        width: parent.width - 24px; height: parent.height;
+        background: transparent;
+        clip: true;
+
+        Text {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            text: (root.text == "" && input.preedit-text == "") ? root.placeholder-text : "";
+            font-size: 12.5px;
+            color: #5f6f8e;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        input := TextInput {
+            property <length> computed-x: 0px;
+            x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed-x));
+            width: max(parent.width - self.text-cursor-width, self.preferred-width);
+            height: 100%;
+            text <=> root.text;
+            font-size: 12.5px;
+            color: #f1f5f9;
+            selection-background-color: #3b82f6;
+            selection-foreground-color: white;
+            vertical-alignment: center;
+            read-only: root.read-only;
+            cursor-position-changed(cursor-position) => {
+                if (cursor-position.x + self.computed-x < 0px) {
+                    self.computed-x = -cursor-position.x;
+                } else if (cursor-position.x + self.computed-x > parent.width - self.text-cursor-width) {
+                    self.computed-x = parent.width - cursor-position.x - self.text-cursor-width;
+                }
+            }
+            edited => { root.edited(self.text); }
+            accepted => { root.accepted(); }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "MC Launcher";
+    width: 1040px;
+    height: 700px;
+    background: theme-idx == 1 ? @linear-gradient(140deg, #081a14 0%, #06100e 55%, #050b09 100%) : (theme-idx == 2 ? @linear-gradient(140deg, #130c22 0%, #0d0916 55%, #08060f 100%) : @linear-gradient(140deg, #0f1424 0%, #090c14 55%, #070a11 100%));
+
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    in-out property <int> theme-idx: 0;
+    in-out property <int> active-tab: 0;
+    in-out property <int> content-kind: 0;
+    in-out property <string> username: "Steve";
+    in-out property <image> avatar-img;
+    in-out property <bool> has-avatar: false;
+    in-out property <string> app-version: "v0.7.0";
+    in-out property <float> shimmer-pos: -0.4;
+    in-out property <float> cloud-shift: 0.0;
+
+    in-out property <[InstanceItem]> instances: [];
+    in-out property <int> selected-idx: -1;
+    in-out property <string> hero-name: "Выберите или создайте сборку";
+    in-out property <string> hero-badge: "MC 1.20.1 • Vanilla";
+    in-out property <string> hero-meta: "Нажмите «+ Создать» или «📦 .mrpack» слева";
+    in-out property <bool> is-running: false;
+    in-out property <float> progress-val: 0.0;
+    in-out property <string> progress-text: "";
+
+    in-out property <string> cfg-name: "";
+    in-out property <string> cfg-server: "";
+    in-out property <float> cfg-ram: 4096;
+    in-out property <bool> cfg-optimize: true;
+    in-out property <bool> cfg-gpu: false;
+    in-out property <string> cfg-jvm: "";
+
+    in-out property <string> mod-query: "";
+    in-out property <bool> mod-strict: true;
+    in-out property <[ModItem]> search-results: [];
+    in-out property <[InstalledItem]> installed-items: [];
+    in-out property <[ScreenshotItem]> screenshots: [];
+    in-out property <bool> show-ss-preview: false;
+    in-out property <string> preview-ss-path: "";
+    in-out property <string> preview-ss-name: "";
+    in-out property <image> preview-ss-img;
+    in-out property <string> console-text: "Лаунчер готов к работе.\n";
+
+    in-out property <bool> show-create: false;
+    in-out property <string> new-name: "Новая сборка";
+    in-out property <[string]> mc-versions: ["1.20.1"];
+    in-out property <int> new-mc-idx: 0;
+    in-out property <int> new-loader-idx: 0;
+    in-out property <[string]> loader-versions: [];
+    in-out property <int> new-loader-ver-idx: 0;
+
+    callback select-instance(int);
+    callback play-clicked();
+    callback save-overview();
+    callback delete-instance();
+    callback open-folder(string);
+    callback import-mrpack();
+    callback search-mods();
+    callback install-mod(string);
+    callback toggle-mod(string, bool);
+    callback delete-mod(string);
+    callback change-content-kind(int);
+    callback refresh-screenshots();
+    callback open-screenshot(string, string);
+    callback delete-screenshot(string);
+    callback loader-choice-changed();
+    callback confirm-create();
+    callback username-changed(string);
+
+    Rectangle {
+        x: -180px; y: -220px;
+        width: 640px; height: 640px;
+        border-radius: 320px;
+        background: @radial-gradient(circle, #2ee5761f 0%, #2ee57600 70%);
+    }
+    Rectangle {
+        x: parent.width - 430px; y: parent.height - 380px;
+        width: 600px; height: 600px;
+        border-radius: 300px;
+        background: @radial-gradient(circle, #7c3aed26 0%, #7c3aed00 70%);
+    }
+    Rectangle {
+        x: parent.width - 400px; y: -230px;
+        width: 520px; height: 520px;
+        border-radius: 260px;
+        background: @radial-gradient(circle, #3b82f61c 0%, #3b82f600 70%);
+    }
+
+    Timer {
+        interval: 50ms;
+        running: true;
+        triggered => {
+            root.cloud-shift = Math.mod(root.cloud-shift + 0.0025, 1.0);
+        }
+    }
+
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+
+        // Левый сайдбар
+        Rectangle {
+            width: 245px;
+            border-radius: 20px;
+            background: @linear-gradient(160deg, #161d30 0%, #111625 45%, #0d1220 100%);
+            border-width: 1px;
+            border-color: #2a3552;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000066;
+
+            Rectangle { x: 24px; y: 0px; width: parent.width - 48px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff2b, #ffffff00); }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 11px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    Rectangle {
+                        width: 30px; height: 30px; border-radius: 9px;
+                        background: @linear-gradient(180deg, #35ef83 0%, #2ee576 36%, #7c5638 36%, #5c3e28 100%);
+                        drop-shadow-blur: 10px;
+                        drop-shadow-color: #2ee57655;
+                        Rectangle {
+                            x: 0px; y: 0px;
+                            width: parent.width; height: parent.height * 0.48;
+                            border-radius: 9px;
+                            background: @linear-gradient(180deg, #ffffff3a, #ffffff00);
+                        }
+                    }
+                    Text { text: "MC LAUNCHER"; font-size: 15px; font-weight: 800; color: #f8fafc; letter-spacing: 0.4px; vertical-alignment: center; }
+                    Rectangle {
+                        width: 48px; height: 20px; border-radius: 10px;
+                        background: #2ee57614;
+                        border-width: 1px; border-color: #2ee57640;
+                        Text { text: app-version; font-size: 10.5px; font-weight: 700; color: #4ff08c; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 8px;
+                    UiButton { label: "+ Создать сборку"; primary: true; width: parent.width; height: 38px; clicked => { root.show-create = true; root.loader-choice-changed(); } }
+                    UiButton { label: "📦 Импорт .mrpack"; width: parent.width; height: 34px; clicked => { root.import-mrpack(); } }
+                }
+
+                Rectangle { height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff1e, #ffffff00); }
+
+                HorizontalLayout {
+                    spacing: 7px;
+                    Rectangle { width: 3px; height: 12px; border-radius: 2px; background: #2ee576; }
+                    Text { text: "ВАШИ СБОРКИ"; font-size: 10px; font-weight: 800; color: #8b99b8; letter-spacing: 1px; vertical-alignment: center; }
+                    Rectangle {
+                        width: 22px; height: 16px; border-radius: 8px;
+                        background: #ffffff0d; border-width: 1px; border-color: #ffffff14;
+                        Text { text: "\{root.instances.length}"; font-size: 9.5px; font-weight: 700; color: #a9b6d1; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                }
+
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 7px;
+                        for inst[idx] in instances: Rectangle {
+                            property <color> loader-accent: inst.loader-name == "Fabric" ? #f4c96b : (inst.loader-name == "Quilt" ? #a78bfa : (inst.loader-name == "NeoForge" ? #fb923c : (inst.loader-name == "Forge" ? #60a5fa : #2ee576)));
+                            height: 56px;
+                            border-radius: 12px;
+                            background: idx == selected-idx ? @linear-gradient(120deg, loader-accent.transparentize(0.83) 0%, loader-accent.transparentize(0.92) 100%) : (ta.has-hover ? #1a2338 : #141a2a);
+                            border-width: idx == selected-idx ? 1.5px : 1px;
+                            border-color: idx == selected-idx ? loader-accent : (ta.has-hover ? #303d5b : #232c44);
+                            drop-shadow-blur: idx == selected-idx ? 16px : 0px;
+                            drop-shadow-color: loader-accent.transparentize(0.72);
+                            animate background { duration: 200ms; easing: ease-out; }
+                            animate border-color { duration: 200ms; easing: ease-out; }
+                            animate drop-shadow-blur { duration: 200ms; easing: ease-out; }
+
+                            ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select-instance(idx); }
+                                double-clicked => { root.select-instance(idx); root.play-clicked(); }
+                            }
+
+                            VerticalLayout {
+                                padding: 10px;
+                                padding-left: 13px;
+                                spacing: 4px;
+                                Text { text: inst.name; font-size: 13.5px; font-weight: 700; color: white; overflow: elide; }
+                                HorizontalLayout {
+                                    Text { text: inst.mc-version; font-size: 11px; color: #94a3b8; }
+                                    Text { text: inst.loader-name; font-size: 11px; font-weight: 700; color: loader-accent; horizontal-alignment: right; }
+                                }
+                            }
+
+                            Rectangle {
+                                x: 0px; y: 12px;
+                                width: 3px; height: parent.height - 24px;
+                                border-radius: 2px;
+                                background: loader-accent;
+                                opacity: idx == selected-idx ? 1.0 : 0.0;
+                                animate opacity { duration: 180ms; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Правая основная часть
+        VerticalLayout {
+            spacing: 12px;
+
+            // Верхняя панель
+            Rectangle {
+                height: 58px;
+                border-radius: 18px;
+                background: @linear-gradient(180deg, #171e32 0%, #111625 100%);
+                border-width: 1px;
+                border-color: #2a3552;
+                drop-shadow-blur: 20px;
+                drop-shadow-color: #00000055;
+
+                Rectangle { x: 18px; y: 0px; width: parent.width - 36px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff2b, #ffffff00); }
+
+                HorizontalLayout {
+                    padding-left: 13px; padding-right: 13px; spacing: 8px; alignment: space-between;
+
+                    Rectangle {
+                        width: 164px; height: 42px;
+                        border-radius: 12px;
+                        background: @linear-gradient(180deg, #0f1526 0%, #0a0f1b 100%);
+                        border-width: 1px; border-color: #222d45;
+                        HorizontalLayout {
+                            padding: 4px;
+                            spacing: 6px;
+                            Rectangle {
+                                width: 30px; height: 30px; border-radius: 9px;
+                                background: @linear-gradient(145deg, #243250, #182135);
+                                border-width: 1px; border-color: #3a4a6b; clip: true;
+                                if has-avatar: Image { source: avatar-img; width: 30px; height: 30px; }
+                                if !has-avatar: Rectangle {
+                                    width: 22px; height: 22px; x: 4px; y: 4px; border-radius: 4px;
+                                    background: @linear-gradient(180deg, #c89572, #a97655);
+                                    Rectangle { width: 22px; height: 6px; x: 0px; y: 0px; background: #442c1e; }
+                                    Rectangle { width: 4px; height: 3px; x: 3px; y: 10px; background: #384ea8; }
+                                    Rectangle { width: 4px; height: 3px; x: 15px; y: 10px; background: #384ea8; }
+                                }
+                            }
+                            UiInput {
+                                width: 112px; height: 32px;
+                                horizontal-stretch: 0;
+                                text <=> root.username;
+                                edited(t) => { root.username-changed(t); }
+                            }
+                        }
+                    }
+
+                    // 4 вкладки со скользящей капсулой
+                    Rectangle {
+                        width: 444px;
+                        height: 40px;
+                        border-radius: 14px;
+                        background: #090d17;
+                        border-width: 1px;
+                        border-color: #222d45;
+
+                        Rectangle {
+                            x: 3px + active-tab * 110px;
+                            y: 3px;
+                            width: 108px;
+                            height: 34px;
+                            border-radius: 10px;
+                            background: @linear-gradient(135deg, #314875 0%, #22345a 55%, #1b2845 100%);
+                            border-width: 1px;
+                            border-color: #6b93e0;
+                            drop-shadow-blur: 12px;
+                            drop-shadow-color: #4f8ef755;
+                            animate x { duration: 260ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                        }
+
+                        HorizontalLayout {
+                            padding: 3px;
+                            spacing: 2px;
+                            for tab-item[t-idx] in [
+                                { title: "🎮 Обзор" },
+                                { title: "🧩 Контент" },
+                                { title: "📸 Скрины" },
+                                { title: "🖥 Консоль" }
+                            ]: Rectangle {
+                                width: 108px; height: 34px; border-radius: 10px;
+                                background: transparent;
+                                t-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.active-tab = t-idx;
+                                        if (t-idx == 2) { root.refresh-screenshots(); }
+                                    }
+                                }
+                                Text {
+                                    text: tab-item.title;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    color: active-tab == t-idx ? white : (t-ta.has-hover ? #c3cde3 : #93a0bd);
+                                    animate color { duration: 180ms; }
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+}
+}
+UiButton { label: "🎨 Тема"; clicked => { root.theme-idx = Math.mod(root.theme-idx + 1, 3); } }
+}
+}
+// Hero-баннер
+hero := Rectangle {
+height: 156px;
+border-radius: 20px;
+clip: true;
+background: @linear-gradient(120deg, hero-grad-1 0%, hero-grad-2 55%, hero-grad-3 100%);
+border-width: 1px;
+border-color: hero-border;
+drop-shadow-blur: 22px;
+drop-shadow-color: #00000070;
+
+property <string> hero-loader: root.selected-idx >= 0 && root.selected-idx < root.instances.length ? root.instances[root.selected-idx].loader-name : "Vanilla";
+property <color> hero-accent: hero-loader == "Fabric" ? #f4c96b : (hero-loader == "Quilt" ? #a78bfa : (hero-loader == "NeoForge" ? #fb923c : (hero-loader == "Forge" ? #60a5fa : #2ee576)));
+property <color> hero-grad-1: hero-loader == "Fabric" ? #3b2e14 : (hero-loader == "Quilt" ? #2a1d4d : (hero-loader == "NeoForge" ? #41210f : (hero-loader == "Forge" ? #12294a : #0f3d2e)));
+property <color> hero-grad-2: hero-loader == "Fabric" ? #4b3b1e : (hero-loader == "Quilt" ? #3b2966 : (hero-loader == "NeoForge" ? #5a2d12 : (hero-loader == "Forge" ? #1a3a66 : #15523d)));
+property <color> hero-grad-3: hero-loader == "Fabric" ? #17130d : (hero-loader == "Quilt" ? #141026 : (hero-loader == "NeoForge" ? #1b120d : (hero-loader == "Forge" ? #0d1524 : #101a24)));
+property <color> hero-border: hero-loader == "Fabric" ? #7d6636 : (hero-loader == "Quilt" ? #5d4a91 : (hero-loader == "NeoForge" ? #8a4e2a : (hero-loader == "Forge" ? #315b8f : #2c7a5b)));
+property <color> hero-badge-bg: hero-loader == "Fabric" ? #f4c96b26 : (hero-loader == "Quilt" ? #a78bfa26 : (hero-loader == "NeoForge" ? #fb923c26 : (hero-loader == "Forge" ? #60a5fa26 : #2ee57625)));
+property <color> hero-glow: hero.hero-accent.transparentize(0.88);
+
+animate hero-accent { duration: 600ms; easing: ease-in-out; }
+animate hero-grad-1 { duration: 600ms; easing: ease-in-out; }
+animate hero-grad-2 { duration: 600ms; easing: ease-in-out; }
+animate hero-grad-3 { duration: 600ms; easing: ease-in-out; }
+animate hero-border { duration: 600ms; easing: ease-in-out; }
+animate hero-badge-bg { duration: 600ms; easing: ease-in-out; }
+
+// Фон: мягкое свечение, медленно плывущие облака и ступенчатый силуэт гор
+Rectangle {
+x: 0px; y: 0px; width: parent.width; height: parent.height;
+background: transparent;
+clip: true;
+
+Rectangle {
+x: 0px; y: 0px; width: parent.width; height: parent.height;
+background: @linear-gradient(100deg, hero.hero-glow 0%, #ffffff00 55%);
+}
+
+CloudPuff {
+x: -96px + (parent.width + 192px) * Math.mod(root.cloud-shift * 0.45 + 0.08, 1.0);
+y: 18px;
+tint: #ffffff1c;
+}
+CloudPuff {
+x: -122px + (parent.width + 244px) * Math.mod(root.cloud-shift * 0.68 + 0.46, 1.0);
+y: 40px;
+width: 122px; height: 34px;
+tint: #ffffff14;
+}
+CloudPuff {
+x: -72px + (parent.width + 144px) * Math.mod(root.cloud-shift * 0.34 + 0.78, 1.0);
+y: 8px;
+width: 72px; height: 20px;
+tint: #ffffff16;
+}
+
+PixelMountain { x: parent.width * 0.02; y: 56px; width: parent.width * 0.22; height: 100px; mountain-color: #00000030; cap-color: #ffffff14; }
+PixelMountain { x: parent.width * 0.38; y: 46px; width: parent.width * 0.26; height: 110px; mountain-color: #00000030; cap-color: #ffffff14; }
+PixelMountain { x: parent.width * 0.74; y: 60px; width: parent.width * 0.24; height: 96px; mountain-color: #00000030; cap-color: #ffffff14; }
+PixelMountain { x: parent.width * 0.14; y: 80px; width: parent.width * 0.20; height: 76px; mountain-color: #00000055; }
+PixelMountain { x: parent.width * 0.30; y: 72px; width: parent.width * 0.18; height: 84px; mountain-color: #00000055; }
+PixelMountain { x: parent.width * 0.55; y: 84px; width: parent.width * 0.20; height: 72px; mountain-color: #00000055; }
+PixelMountain { x: parent.width * 0.68; y: 74px; width: parent.width * 0.18; height: 82px; mountain-color: #00000055; }
+PixelMountain { x: parent.width * 0.88; y: 82px; width: parent.width * 0.18; height: 74px; mountain-color: #00000055; }
+
+Rectangle {
+x: 0px; y: parent.height * 0.58;
+width: parent.width; height: parent.height * 0.42;
+background: @linear-gradient(180deg, #00000000, #00000028);
+}
+Rectangle {
+x: 0px; y: 0px;
+width: parent.width; height: 1px;
+background: @linear-gradient(90deg, #ffffff00, #ffffff30, #ffffff00);
+}
+}
+
+HorizontalLayout {
+padding: 24px;
+alignment: space-between;
+VerticalLayout {
+spacing: 8px;
+alignment: center;
+Rectangle {
+width: 228px; height: 26px; border-radius: 13px;
+background: hero-badge-bg;
+border-width: 1px;
+border-color: hero-border;
+drop-shadow-blur: 10px;
+drop-shadow-color: hero-badge-bg;
+animate background { duration: 600ms; easing: ease-in-out; }
+animate border-color { duration: 600ms; easing: ease-in-out; }
+animate drop-shadow-color { duration: 600ms; easing: ease-in-out; }
+Text {
+text: hero-badge;
+font-size: 11.5px; font-weight: 700;
+color: hero.hero-accent;
+overflow: elide;
+animate color { duration: 600ms; easing: ease-in-out; }
+horizontal-alignment: center; vertical-alignment: center;
+}
+}
+Text { text: hero-name; font-size: 30px; font-weight: 800; color: #f8fafc; }
+Text { text: hero-meta; font-size: 13px; color: #cbd5e1; }
+}
+// Кнопка ИГРАТЬ со световым бликом (shimmer)
+Rectangle {
+width: 204px; height: 56px; border-radius: 16px; clip: true;
+background: is-running ? #334155 : (root.selected-idx < 0 ? #27324a : (play-ta.has-hover ? hero.hero-accent.brighter(0.14) : hero.hero-accent));
+border-width: 1px;
+border-color: is-running || root.selected-idx < 0 ? #ffffff14 : #ffffff4d;
+drop-shadow-blur: is-running || root.selected-idx < 0 ? 0px : 20px;
+drop-shadow-color: hero.hero-accent.transparentize(0.55);
+animate background { duration: 180ms; }
+animate border-color { duration: 180ms; }
+animate drop-shadow-color { duration: 600ms; easing: ease-in-out; }
+animate drop-shadow-blur { duration: 180ms; }
+Rectangle {
+x: 0px; y: 0px;
+width: parent.width; height: parent.height * 0.5;
+background: @linear-gradient(180deg, #ffffff30, #ffffff00);
+}
+if !is-running: Rectangle {
+x: parent.width * shimmer-pos;
+y: 0px;
+width: 48px;
+height: parent.height;
+background: @linear-gradient(90deg, #ffffff00, #ffffff65, #ffffff00);
+}
+play-ta := TouchArea {
+enabled: !is-running && selected-idx >= 0;
+mouse-cursor: pointer;
+clicked => { root.play-clicked(); }
+}
+Text {
+text: is-running ? "ЗАПУСК..." : "▶  ИГРАТЬ";
+font-size: 16px; font-weight: 800;
+color: is-running ? white : (root.selected-idx < 0 ? #8fa0bd : #06140c);
+horizontal-alignment: center; vertical-alignment: center;
+}
+}
+}
+}
+// Прогресс-бар
+if progress-text != "": Rectangle {
+height: 42px; border-radius: 13px;
+background: @linear-gradient(180deg, #161e31 0%, #101522 100%);
+border-width: 1px; border-color: #2a3552;
+drop-shadow-blur: 18px; drop-shadow-color: #00000055;
+VerticalLayout {
+padding: 8px; spacing: 5px;
+Text { text: progress-text; font-size: 11.5px; font-weight: 600; color: #dbe4f2; }
+Rectangle {
+height: 8px; border-radius: 4px; background: #090d17; border-width: 1px; border-color: #1e293f;
+Rectangle {
+x: 0; y: 0; height: 6px; border-radius: 3px;
+width: parent.width * progress-val;
+background: @linear-gradient(90deg, #2ee576, #4fd1c5 45%, #3b82f6);
+drop-shadow-blur: 8px; drop-shadow-color: #2ee57666;
+animate width { duration: 150ms; easing: ease-out; }
+}
+}
+}
+}
+// Вкладка 0: Обзор и настройки
+if active-tab == 0: Rectangle {
+border-radius: 20px;
+background: @linear-gradient(180deg, #151d31 0%, #0f1422 100%);
+border-width: 1px; border-color: #2c3854;
+drop-shadow-blur: 24px; drop-shadow-color: #00000055;
+Rectangle { x: 26px; y: 0px; width: parent.width - 52px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff26, #ffffff00); }
+VerticalLayout {
+padding: 18px; spacing: 13px;
+HorizontalLayout {
+spacing: 8px;
+Rectangle { width: 3px; height: 16px; border-radius: 2px; background: #2ee576; }
+Text { text: "Настройки сборки"; font-size: 16px; font-weight: 800; color: #f8fafc; vertical-alignment: center; }
+}
+HorizontalLayout {
+spacing: 12px;
+VerticalLayout {
+spacing: 6px;
+Text { text: "Название профиля"; font-size: 12px; font-weight: 600; color: #9aa8c6; }
+UiInput { text <=> root.cfg-name; edited(t) => { root.save-overview(); } }
+}
+VerticalLayout {
+spacing: 6px;
+Text { text: "Сервер автоподключения (IP)"; font-size: 12px; font-weight: 600; color: #9aa8c6; }
+UiInput { text <=> root.cfg-server; placeholder-text: "mc.hypixel.net"; edited(t) => { root.save-overview(); } }
+}
+}
+VerticalLayout {
+spacing: 6px;
+Text { text: "Выделено ОЗУ: " + Math.round(cfg-ram) + " МБ"; font-size: 12px; font-weight: 600; color: #dbe4f2; }
+Slider { minimum: 1024; maximum: 16384; value <=> root.cfg-ram; released => { root.save-overview(); } }
+}
+HorizontalLayout {
+spacing: 18px;
+CheckBox { text: "⚡ Оптимизация JVM (G1GC / Aikar)"; checked <=> root.cfg-optimize; toggled => { root.save-overview(); } }
+CheckBox { text: "🚀 Дискретная видеокарта (DRI_PRIME / NV)"; checked <=> root.cfg-gpu; toggled => { root.save-overview(); } }
+}
+VerticalLayout {
+spacing: 6px;
+Text { text: "Дополнительные JVM аргументы"; font-size: 12px; font-weight: 600; color: #9aa8c6; }
+UiInput { text <=> root.cfg-jvm; edited(t) => { root.save-overview(); } }
+}
+Rectangle { height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff1a, #ffffff00); }
+Rectangle { }
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 8px;
+UiButton { label: "📂 Открыть папку игры"; clicked => { root.open-folder(""); } }
+UiButton { label: "🧩 Моды и шейдеры"; clicked => { root.active-tab = 1; } }
+}
+UiButton { label: "🗑 Удалить профиль"; danger: true; clicked => { root.delete-instance(); } }
+}
+}
+}
+// Вкладка 1: Контент (Моды / Шейдеры / Ресурспаки) с обложками
+if active-tab == 1: Rectangle {
+border-radius: 20px;
+background: @linear-gradient(180deg, #151d31 0%, #0f1422 100%);
+border-width: 1px; border-color: #2c3854;
+drop-shadow-blur: 24px; drop-shadow-color: #00000055;
+Rectangle { x: 26px; y: 0px; width: parent.width - 52px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff26, #ffffff00); }
+VerticalLayout {
+padding: 16px; spacing: 11px;
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 6px;
+for k-item[k-idx] in [
+{ name: "🧩 Моды" },
+{ name: "✨ Шейдеры" },
+{ name: "🎨 Ресурспаки" }
+]: UiButton {
+label: k-item.name;
+primary: content-kind == k-idx;
+clicked => { root.content-kind = k-idx; root.change-content-kind(k-idx); }
+}
+}
+CheckBox { text: "Только под версию профиля"; checked <=> root.mod-strict; toggled => { root.search-mods(); } }
+}
+HorizontalLayout {
+spacing: 12px;
+VerticalLayout {
+spacing: 8px;
+HorizontalLayout {
+spacing: 6px;
+UiInput { text <=> root.mod-query; placeholder-text: "Поиск: sodium, bsl, faithful..."; accepted => { root.search-mods(); } }
+UiButton { label: "Найти"; primary: true; clicked => { root.search-mods(); } }
+}
+ScrollView {
+VerticalLayout {
+spacing: 6px;
+for m in search-results: Rectangle {
+height: 68px;
+border-radius: 13px;
+background: mod-ta.has-hover ? @linear-gradient(120deg, #1f2c49 0%, #192238 100%) : @linear-gradient(120deg, #171f33 0%, #131a2b 100%);
+border-width: 1px;
+border-color: mod-ta.has-hover ? #2ee57699 : #2a3550;
+drop-shadow-blur: mod-ta.has-hover ? 16px : 0px;
+drop-shadow-color: #00000066;
+animate background { duration: 160ms; }
+animate border-color { duration: 160ms; }
+animate drop-shadow-blur { duration: 160ms; }
+
+mod-ta := TouchArea { mouse-cursor: pointer; }
+
+HorizontalLayout {
+padding: 10px; spacing: 11px;
+Rectangle {
+width: 46px; height: 46px; border-radius: 11px;
+background: @linear-gradient(145deg, #253150, #1b243a);
+border-width: 1px; border-color: #3a4a6a; clip: true;
+if m.has-icon: Image {
+    source: m.icon;
+    width: mod-ta.has-hover ? 52px : 46px;
+    height: mod-ta.has-hover ? 52px : 46px;
+    animate width { duration: 170ms; }
+    animate height { duration: 170ms; }
+}
+if !m.has-icon: Text { text: "🧩"; font-size: 19px; horizontal-alignment: center; vertical-alignment: center; }
+}
+VerticalLayout {
+spacing: 4px;
+HorizontalLayout {
+spacing: 8px;
+Text { text: m.title; font-size: 13px; font-weight: 700; color: mod-ta.has-hover ? #55f596 : #f8fafc; animate color { duration: 140ms; } overflow: elide; }
+Rectangle {
+    width: 68px; height: 19px; border-radius: 7px;
+    background: #2ee5761a; border-width: 1px; border-color: #2ee57640;
+    Text { text: m.downloads; font-size: 10.5px; font-weight: 700; color: #45f588; horizontal-alignment: center; vertical-alignment: center; }
+}
+}
+Text { text: m.description; font-size: 11px; color: #9aa8c6; overflow: elide; }
+}
+UiButton { label: "Скачать"; clicked => { root.install-mod(m.project-id); } }
+}
+}
+}
+}
+}
+VerticalLayout {
+width: 310px; spacing: 9px;
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 7px;
+Rectangle { width: 3px; height: 14px; border-radius: 2px; background: #60a5fa; }
+Text { text: "Установленные"; font-size: 14px; font-weight: 800; color: #f8fafc; vertical-alignment: center; }
+}
+UiButton { label: "📂 Папка"; clicked => { root.open-folder(content-kind == 1 ? "shaderpacks" : (content-kind == 2 ? "resourcepacks" : "mods")); } }
+}
+ScrollView {
+VerticalLayout {
+spacing: 6px;
+for it in installed-items: Rectangle {
+height: 42px;
+border-radius: 11px;
+background: inst-ta.has-hover ? @linear-gradient(120deg, #1f2c4a 0%, #192238 100%) : @linear-gradient(120deg, #161e31 0%, #121828 100%);
+border-width: 1px;
+border-color: inst-ta.has-hover ? #60a5fa88 : #2a3550;
+drop-shadow-blur: inst-ta.has-hover ? 12px : 0px;
+drop-shadow-color: #00000055;
+animate background { duration: 150ms; }
+animate border-color { duration: 150ms; }
+animate drop-shadow-blur { duration: 150ms; }
+
+inst-ta := TouchArea { mouse-cursor: pointer; }
+
+HorizontalLayout {
+padding-left: 9px; padding-right: 9px; spacing: 6px;
+CheckBox { checked: it.enabled; toggled => { root.toggle-mod(it.path, it.enabled); } }
+Text { text: it.filename; font-size: 12px; color: it.enabled ? #f1f5f9 : #64748b; vertical-alignment: center; overflow: elide; }
+UiButton { label: "✕"; danger: true; clicked => { root.delete-mod(it.path); } }
+}
+}
+}
+}
+}
+}
+}
+}
+// Вкладка 2: Скриншоты
+if active-tab == 2: Rectangle {
+border-radius: 20px;
+background: @linear-gradient(180deg, #151d31 0%, #0f1422 100%);
+border-width: 1px; border-color: #2c3854;
+drop-shadow-blur: 24px; drop-shadow-color: #00000055;
+Rectangle { x: 26px; y: 0px; width: parent.width - 52px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff26, #ffffff00); }
+VerticalLayout {
+padding: 16px; spacing: 11px;
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 8px;
+Rectangle { width: 3px; height: 16px; border-radius: 2px; background: #a78bfa; }
+Text { text: "Галерея скриншотов (нажмите F2 в игре)"; font-size: 15px; font-weight: 800; color: #f8fafc; vertical-alignment: center; }
+}
+HorizontalLayout {
+spacing: 8px;
+UiButton { label: "🔄 Обновить"; clicked => { root.refresh-screenshots(); } }
+UiButton { label: "📂 Папка screenshots"; clicked => { root.open-folder("screenshots"); } }
+}
+}
+ScrollView {
+VerticalLayout {
+spacing: 8px;
+for ss in screenshots: Rectangle {
+height: 122px;
+border-radius: 13px;
+background: ss-ta.has-hover ? @linear-gradient(120deg, #1f2c49 0%, #192238 100%) : @linear-gradient(120deg, #171f33 0%, #131a2b 100%);
+border-width: 1px;
+border-color: ss-ta.has-hover ? #2ee57699 : #2a3550;
+drop-shadow-blur: ss-ta.has-hover ? 18px : 0px;
+drop-shadow-color: #00000070;
+animate background { duration: 160ms; }
+animate border-color { duration: 160ms; }
+animate drop-shadow-blur { duration: 160ms; }
+
+ss-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-screenshot(ss.path, ss.name); } }
+HorizontalLayout {
+padding: 9px; spacing: 13px;
+Rectangle {
+width: 180px; height: 104px; border-radius: 10px; clip: true;
+background: #070a11;
+border-width: 1px; border-color: #34435f;
+drop-shadow-blur: 10px; drop-shadow-color: #00000055;
+Image {
+    source: ss.thumb;
+    width: ss-ta.has-hover ? 192px : 180px;
+    height: ss-ta.has-hover ? 112px : 104px;
+    animate width { duration: 190ms; }
+    animate height { duration: 190ms; }
+    image-fit: cover;
+}
+}
+VerticalLayout {
+alignment: center; spacing: 5px;
+Text { text: ss.name; font-size: 14px; font-weight: 800; color: #f8fafc; }
+Text { text: "Нажмите, чтобы открыть во весь экран"; font-size: 11.5px; color: #9aa8c6; }
+}
+}
+}
+}
+}
+}
+}
+// Вкладка 3: Консоль
+if active-tab == 3: Rectangle {
+border-radius: 20px;
+background: @linear-gradient(180deg, #0e1424 0%, #070a11 100%);
+border-width: 1px; border-color: #2a3652;
+drop-shadow-blur: 24px; drop-shadow-color: #00000066;
+Rectangle { x: 26px; y: 0px; width: parent.width - 52px; height: 1px; background: @linear-gradient(90deg, #ffffff00, #ffffff26, #ffffff00); }
+VerticalLayout {
+padding: 14px; spacing: 10px;
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 8px;
+Rectangle { width: 8px; height: 8px; border-radius: 4px; background: #2ee576; drop-shadow-blur: 8px; drop-shadow-color: #2ee576aa; }
+Text { text: "Журнал событий"; font-size: 12.5px; font-weight: 700; color: #cbd5e1; vertical-alignment: center; }
+}
+UiButton { label: "🧹 Очистить"; clicked => { root.console-text = ""; } }
+}
+ScrollView {
+Text { text: console-text; font-size: 12px; font-family: "monospace"; color: #cbd5e1; wrap: word-wrap; }
+}
+}
+}
+}
+}
+// Модалка просмотра скриншота
+if show-ss-preview: Rectangle {
+background: #000000d0;
+TouchArea { clicked => { root.show-ss-preview = false; } }
+Rectangle {
+width: 820px; height: 520px; border-radius: 24px;
+background: @linear-gradient(160deg, #1a2339 0%, #111625 100%);
+border-width: 1px; border-color: #3d4b6b;
+drop-shadow-blur: 56px; drop-shadow-color: #000000b8;
+VerticalLayout {
+padding: 18px; spacing: 12px;
+HorizontalLayout {
+alignment: space-between;
+HorizontalLayout {
+spacing: 8px;
+Rectangle { width: 3px; height: 15px; border-radius: 2px; background: #a78bfa; }
+Text { text: preview-ss-name; font-size: 14px; font-weight: 800; color: #f8fafc; vertical-alignment: center; }
+}
+HorizontalLayout {
+spacing: 8px;
+UiButton { label: "🗑 Удалить"; danger: true; clicked => { root.delete-screenshot(preview-ss-path); root.show-ss-preview = false; } }
+UiButton { label: "✕ Закрыть"; clicked => { root.show-ss-preview = false; } }
+}
+}
+Image { source: preview-ss-img; image-fit: contain; }
+}
+}
+}
+// Модалка создания профиля
+if show-create: Rectangle {
+background: #000000b5;
+TouchArea { }
+Rectangle {
+width: 420px; height: 330px; border-radius: 24px;
+background: @linear-gradient(160deg, #1b243c 0%, #121828 100%);
+border-width: 1px; border-color: #3d4b6b;
+drop-shadow-blur: 56px; drop-shadow-color: #000000b8;
+property <color> dlg-accent: root.new-loader-idx == 1 ? #f4c96b : (root.new-loader-idx == 2 ? #a78bfa : (root.new-loader-idx == 3 ? #fb923c : (root.new-loader-idx == 4 ? #60a5fa : #2ee576)));
+animate dlg-accent { duration: 400ms; easing: ease-in-out; }
+VerticalLayout {
+padding: 22px; spacing: 13px;
+HorizontalLayout {
+spacing: 9px;
+Rectangle {
+width: 4px; height: 19px; border-radius: 2px;
+background: dlg-accent;
+drop-shadow-blur: 8px; drop-shadow-color: dlg-accent.transparentize(0.5);
+animate background { duration: 400ms; easing: ease-in-out; }
+}
+Text { text: "Создать новую сборку"; font-size: 17px; font-weight: 800; color: #f8fafc; vertical-alignment: center; }
+}
+UiInput { text <=> root.new-name; placeholder-text: "Название сборки"; }
+HorizontalLayout {
+spacing: 10px;
+ComboBox { model: mc-versions; current-index <=> root.new-mc-idx; selected => { root.loader-choice-changed(); } }
+ComboBox { model: ["Vanilla", "Fabric", "Quilt", "NeoForge", "Forge"]; current-index <=> root.new-loader-idx; selected => { root.loader-choice-changed(); } }
+}
+if new-loader-idx > 0: ComboBox { model: loader-versions; current-index <=> root.new-loader-ver-idx; }
+Rectangle { }
+HorizontalLayout {
+spacing: 10px; alignment: end;
+UiButton { label: "Отмена"; clicked => { root.show-create = false; } }
+UiButton { label: "Создать"; primary: true; clicked => { root.confirm-create(); } }
+}
+}
+}
+}
+}

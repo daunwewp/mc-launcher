@@ -1,6 +1,6 @@
 # MC Launcher
 
-Лёгкий кроссплатформенный лаунчер для **Minecraft**, написанный на **Rust** с графическим интерфейсом на базе `eframe` (`egui`). Работает на **Linux** и **Windows**.
+Лёгкий кроссплатформенный лаунчер для **Minecraft**, написанный на **Rust** с графическим интерфейсом на базе **Slint**. Работает на **Linux** и **Windows**.
 
 ## Возможности
 
@@ -18,7 +18,7 @@
 
 ## Быстрый старт (готовые сборки)
 
-Скачайте актуальную версию со страницы **[Releases](https://github.com)**:
+Скачайте актуальную версию со страницы **[Releases](https://github.com/daunwewp/mc-launcher/releases)**:
 
 ### Linux (`x86_64`)
 1. Скачайте универсальный пакет `mc-launcher-linux-x86_64.AppImage` (включает все библиотеки, работает на любом дистрибутиве) или обычный бинарник `mc-launcher-linux-x86_64`.
@@ -57,6 +57,6 @@ cargo build --release --target x86_64-pc-windows-gnu
 ## Стек технологий
 
 * **Язык:** Rust (Edition 2021)
-* **GUI:** `eframe` / `egui`
+* **GUI:** `Slint`
 * **Асинхронность и сеть:** `tokio`, `reqwest` (`rustls-tls`)
 * **Сериализация и архивы:** `serde`, `serde_json`, `zip`, `tar`, `flate2`

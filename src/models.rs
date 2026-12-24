@@ -14,7 +14,7 @@ pub release: String,
 pub snapshot: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Serialize, Debug, Clone, Deserialize)]
 pub struct ManifestVersion {
 pub id: String,
 #[serde(rename = "type")]
